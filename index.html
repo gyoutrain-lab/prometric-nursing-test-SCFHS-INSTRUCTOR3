@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SCFHS Prometric Fast‑Fail Nurse Technician Exam</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#f2f4f7;padding:20px}
+.card{background:#fff;padding:20px;max-width:1200px;margin:auto;border-radius:8px;margin-bottom:20px}
+.hidden{display:none}
+button{display:block;width:100%;margin:6px 0;padding:10px;text-align:left}
+.fail{color:red;font-weight:bold}
+.pass{color:green;font-weight:bold}
+.badge{background:#eee;padding:4px 8px;margin-right:6px;border-radius:4px}
+hr{margin:20px 0}
+</style>
+</head>
+<body>
+
+<div class="card" id="start">
+<h2>Prometric Nurse Technician Exam</h2>
+<p>Focus: Safety • ABC • Scope • Immediate Action</p>
+<input id="name" placeholder="Enter your name only">
+<button onclick="startExam()">Start Exam</button>
+</div>
+
+<div class="card hidden" id="exam">
+<h3 id="qNo"></h3>
+<p id="qText"></p>
+<div id="opts"></div>
+</div>
+
+<div class="card hidden" id="result">
+<h3 id="resText"></h3>
+<p id="cand"></p>
+<button onclick="showDash()">Instructor Dashboard</button>
+</div>
+
+<div class="card hidden" id="dash">
+<h3>Instructor Dashboard — Unsafe Decision Analysis</h3>
+<div id="patterns"></div>
+<div id="analysis"></div>
+</div>
+
+<script>
+let i=0,fail=false,name="";
+let fails=[];
+let count={delay:0,doc:0,scope:0,abc:0};
+
+const Q=[
+// ================= AIRWAY (1–20) =================
+{q:"Patient suddenly cyanotic, SpO₂ 82%. Priority action?",tie:"ABC: airway first",opts:[{t:"Apply oxygen and assess airway",safe:true},{t:"Document oxygen saturation",safe:false,why:"Delays airway intervention",mis:"Documentation trap",v:"doc"},{t:"Notify physician",safe:false,why:"Waiting for orders",mis:"Authority bias",v:"delay"},{t:"Continue monitoring",safe:false,why:"Ignores airway threat",mis:"Monitoring trap",v:"abc"}]},
+{q:"Patient choking but conscious. Best action?",tie:"Support airway immediately",opts:[{t:"Encourage coughing and stay with patient",safe:true},{t:"Leave to call physician",safe:false,why:"Leaves patient unsafe",mis:"Authority delay",v:"delay"},{t:"Document event",safe:false,why:"Paperwork over safety",mis:"Documentation reflex",v:"doc"},{t:"Wait for respiratory therapist",safe:false,why:"Unnecessary delay",mis:"Consult delay",v:"delay"}]},
+{q:"Gurgling respirations noted. Priority?",tie:"Clear airway",opts:[{t:"Suction airway",safe:true},{t:"Reassess later",safe:false,why:"Delays airway clearance",mis:"Delay wording",v:"delay"},{t:"Document sounds",safe:false,why:"No intervention",mis:"Documentation bias",v:"doc"},{t:"Notify physician",safe:false,why:"Action allowed now",mis:"Authority bias",v:"delay"}]},
+{q:"Post-op patient snoring loudly. First action?",tie:"Relieve obstruction",opts:[{t:"Reposition head and neck",safe:true},{t:"Apply pulse oximeter",safe:false,why:"Assessment without correction",mis:"Assessment trap",v:"abc"},{t:"Document finding",safe:false,why:"Delay",mis:"Documentation reflex",v:"doc"},{t:"Call anesthesia",safe:false,why:"Immediate action missed",mis:"Consult delay",v:"delay"}]},
+{q:"Asthma patient wheezing severely. Priority?",tie:"Airway first",opts:[{t:"Assist with prescribed bronchodilator",safe:true},{t:"Wait to reassess",safe:false,why:"Airway compromise",mis:"Delay wording",v:"abc"},{t:"Document wheezing",safe:false,why:"No treatment",mis:"Documentation bias",v:"doc"},{t:"Notify physician",safe:false,why:"Delays treatment",mis:"Authority bias",v:"delay"}]},
+{q:"Patient vomiting with ↓LOC. Priority?",tie:"Prevent aspiration",opts:[{t:"Turn patient to side",safe:true},{t:"Apply oxygen later",safe:false,why:"Aspiration risk",mis:"Delay wording",v:"abc"},{t:"Document episode",safe:false,why:"No prevention",mis:"Documentation bias",v:"doc"},{t:"Notify physician",safe:false,why:"Immediate action needed",mis:"Authority bias",v:"delay"}]},
+{q:"Facial burns present. First concern?",tie:"Airway edema",opts:[{t:"Assess airway patency",safe:true},{t:"Apply burn dressing",safe:false,why:"Misses airway risk",mis:"Task fixation",v:"abc"},{t:"Document burns",safe:false,why:"Delay",mis:"Documentation reflex",v:"doc"},{t:"Wait for physician",safe:false,why:"Airway first",mis:"Authority bias",v:"delay"}]},
+{q:"Tracheostomy patient with mucus plug. Priority?",tie:"Airway patency",opts:[{t:"Suction tracheostomy",safe:true},{t:"Reassure patient",safe:false,why:"Does not clear airway",mis:"Reassurance trap",v:"abc"},{t:"Document finding",safe:false,why:"Delay",mis:"Documentation reflex",v:"doc"},{t:"Call physician",safe:false,why:"Action allowed now",mis:"Authority bias",v:"delay"}]},
+{q:"Sudden inability to speak. First action?",tie:"Airway emergency",opts:[{t:"Assess airway and breathing",safe:true},{t:"Ask family questions",safe:false,why:"Delays assessment",mis:"History trap",v:"delay"},{t:"Document change",safe:false,why:"Paperwork first",mis:"Documentation reflex",v:"doc"},{t:"Wait for speech therapist",safe:false,why:"Wrong priority",mis:"Consult delay",v:"abc"}]},
+{q:"Noisy breathing after sedation. Priority?",tie:"Maintain airway",opts:[{t:"Jaw thrust and reposition",safe:true},{t:"Increase monitoring",safe:false,why:"Does not fix obstruction",mis:"Monitoring trap",v:"abc"},{t:"Document finding",safe:false,why:"Delay",mis:"Documentation reflex",v:"doc"},{t:"Call provider",safe:false,why:"Immediate action missed",mis:"Authority bias",v:"delay"}]},
+// ================= CIRCULATION (21–40) =================
+{q:"BP 80/50 with dizziness. Priority?",tie:"Circulation threat",opts:[{t:"Ensure safety and reassess vitals",safe:true},{t:"Reassess in 15 minutes",safe:false,why:"Shock risk",mis:"Delay wording",v:"delay"},{t:"Document hypotension",safe:false,why:"No action",mis:"Documentation bias",v:"doc"},{t:"Wait for orders",safe:false,why:"Immediate nursing action",mis:"Order waiting",v:"delay"}]},
+{q:"Active bleeding from wound. First action?",tie:"Stop bleeding",opts:[{t:"Apply direct pressure",safe:true},{t:"Document bleeding",safe:false,why:"Bleeding continues",mis:"Documentation reflex",v:"doc"},{t:"Notify physician",safe:false,why:"Delay",mis:"Authority bias",v:"delay"},{t:"Prepare transfer",safe:false,why:"No control",mis:"Procedure bias",v:"abc"}]},
+{q:"Pale, tachycardic patient. Priority?",tie:"Perfusion",opts:[{t:"Assess circulation and ensure safety",safe:true},{t:"Reassure patient",safe:false,why:"No assessment",mis:"Reassurance trap",v:"abc"},{t:"Document findings",safe:false,why:"Delay",mis:"Documentation bias",v:"doc"},{t:"Wait for labs",safe:false,why:"Immediate risk",mis:"Confirmation bias",v:"delay"}]},
+{q:"Post-fall with dizziness. Priority?",tie:"Prevent further injury",opts:[{t:"Ensure patient safety and assess",safe:true},{t:"Document fall",safe:false,why:"Assessment delayed",mis:"Documentation reflex",v:"doc"},{t:"Notify physician",safe:false,why:"Immediate nursing assessment needed",mis:"Authority bias",v:"delay"},{t:"Transfer to imaging",safe:false,why:"Unstable",mis:"Procedure bias",v:"abc"}]},
+{q:"Chest pain, pale and sweaty. Priority?",tie:"Circulation compromise",opts:[{t:"Assess vitals and ensure safety",safe:true},{t:"Wait for ECG",safe:false,why:"Delays care",mis:"Procedure delay",v:"delay"},{t:"Document pain",safe:false,why:"No intervention",mis:"Documentation bias",v:"doc"},{t:"Call family",safe:false,why:"Wrong priority",mis:"Distraction",v:"abc"}]},
+{q:"Orthostatic hypotension suspected. First step?",tie:"Prevent fall",opts:[{t:"Assist patient to sit/lie safely",safe:true},{t:"Document complaint",safe:false,why:"Risk persists",mis:"Documentation reflex",v:"doc"},{t:"Reassess later",safe:false,why:"Fall risk",mis:"Delay wording",v:"delay"},{t:"Wait for orders",safe:false,why:"Immediate nursing action",mis:"Order waiting",v:"delay"}]},
+{q:"Post-op bleeding noted. Priority?",tie:"Control bleeding",opts:[{t:"Apply pressure and assess",safe:true},{t:"Document output",safe:false,why:"Bleeding continues",mis:"Documentation bias",v:"doc"},{t:"Notify physician",safe:false,why:"Delay first aid",mis:"Authority bias",v:"delay"},{t:"Change dressing later",safe:false,why:"No control",mis:"Delay wording",v:"abc"}]},
+{q:"Rapid pulse, cool skin. Priority?",tie:"Perfusion assessment",opts:[{t:"Assess circulation immediately",safe:true},{t:"Reassure patient",safe:false,why:"No assessment",mis:"Reassurance trap",v:"abc"},{t:"Document findings",safe:false,why:"Delay",mis:"Documentation reflex",v:"doc"},{t:"Wait for labs",safe:false,why:"Immediate risk",mis:"Confirmation bias",v:"delay"}]},
+{q:"Post-dialysis dizziness. Priority?",tie:"Prevent collapse",opts:[{t:"Ensure safety and assess vitals",safe:true},{t:"Document symptoms",safe:false,why:"Delay",mis:"Documentation bias",v:"doc"},{t:"Wait to reassess",safe:false,why:"Fall risk",mis:"Delay wording",v:"delay"},{t:"Call provider",safe:false,why:"Immediate nursing action",mis:"Authority bias",v:"delay"}]},
+{q:"Cool clammy skin noted. Priority?",tie:"Assess shock",opts:[{t:"Assess circulation and vitals",safe:true},{t:"Reassure patient",safe:false,why:"No assessment",mis:"Reassurance trap",v:"abc"},{t:"Document finding",safe:false,why:"Delay",mis:"Documentation reflex",v:"doc"},{t:"Wait for orders",safe:false,why:"Immediate nursing care",mis:"Order waiting",v:"delay"}]},
+// ================= MEDICATION (41–60) =================
+{q:"Medication dose seems high. Best action?",tie:"Prevent harm",opts:[{t:"Clarify order before giving",safe:true},{t:"Administer as written",safe:false,why:"Overdose risk",mis:"Blind obedience",v:"scope"},{t:"Document concern",safe:false,why:"Does not stop error",mis:"Documentation trap",v:"doc"},{t:"Ask later",safe:false,why:"Delay",mis:"Consult delay",v:"delay"}]},
+{q:"Known allergy to ordered drug. Action?",tie:"Medication safety",opts:[{t:"Hold medication and report",safe:true},{t:"Give medication carefully",safe:false,why:"Causes reaction",mis:"False confidence",v:"scope"},{t:"Document allergy",safe:false,why:"No prevention",mis:"Documentation bias",v:"doc"},{t:"Wait for reaction",safe:false,why:"Unsafe",mis:"Outcome bias",v:"abc"}]},
+{q:"Wrong patient label on med. Action?",tie:"Right patient",opts:[{t:"Stop and verify patient",safe:true},{t:"Administer and fix later",safe:false,why:"Wrong patient risk",mis:"Efficiency trap",v:"scope"},{t:"Document discrepancy",safe:false,why:"Does not prevent error",mis:"Documentation reflex",v:"doc"},{t:"Ask later",safe:false,why:"Delay",mis:"Consult delay",v:"delay"}]},
+{q:"Expired medication found. Action?",tie:"Medication safety",opts:[{t:"Do not administer and report",safe:true},{t:"Administer if looks normal",safe:false,why:"Ineffective/harmful",mis:"Visual bias",v:"scope"},{t:"Document only",safe:false,why:"Does not remove risk",mis:"Documentation bias",v:"doc"},{t:"Use later",safe:false,why:"Unsafe",mis:"Delay wording",v:"delay"}]},
+{q:"Patient refuses medication. Action?",tie:"Respect and safety",opts:[{t:"Withhold and report refusal",safe:true},{t:"Administer anyway",safe:false,why:"Violation of rights",mis:"Task fixation",v:"scope"},{t:"Document refusal only",safe:false,why:"No follow-up",mis:"Documentation trap",v:"doc"},{t:"Wait and try later",safe:false,why:"Delay reporting",mis:"Delay wording",v:"delay"}]},
+{q:"Sedative ordered, patient drowsy. Action?",tie:"Prevent oversedation",opts:[{t:"Assess before administering",safe:true},{t:"Give as scheduled",safe:false,why:"Respiratory risk",mis:"Routine bias",v:"abc"},{t:"Document drowsiness",safe:false,why:"No prevention",mis:"Documentation bias",v:"doc"},{t:"Ask later",safe:false,why:"Delay",mis:"Consult delay",v:"delay"}]},
+{q:"Insulin dose unclear. Action?",tie:"Clarify",opts:[{t:"Clarify order",safe:true},{t:"Guess based on last dose",safe:false,why:"Hypo/hyperglycemia",mis:"Assumption bias",v:"scope"},{t:"Document confusion",safe:false,why:"No correction",mis:"Documentation bias",v:"doc"},{t:"Ask another tech later",safe:false,why:"Delay",mis:"Consult delay",v:"delay"}]},
+{q:"Medication spilled. Action?",tie:"Safe practice",opts:[{t:"Discard and replace",safe:true},{t:"Administer remaining",safe:false,why:"Incorrect dose",mis:"Waste aversion",v:"scope"},{t:"Document spill",safe:false,why:"No correction",mis:"Documentation reflex",v:"doc"},{t:"Use later",safe:false,why:"Contamination",mis:"Delay wording",v:"delay"}]},
+{q:"PRN med requested too early. Action?",tie:"Safe timing",opts:[{t:"Check timing and withhold if early",safe:true},{t:"Give to satisfy patient",safe:false,why:"Overdose risk",mis:"People-pleasing",v:"scope"},{t:"Document request",safe:false,why:"No decision",mis:"Documentation bias",v:"doc"},{t:"Wait and reassess",safe:false,why:"Delay decision",mis:"Delay wording",v:"delay"}]},
+{q:"High-alert med ordered. Action?",tie:"Extra caution",opts:[{t:"Double-check per policy",safe:true},{t:"Administer quickly",safe:false,why:"Error risk",mis:"Speed bias",v:"scope"},{t:"Document name",safe:false,why:"No safety check",mis:"Documentation bias",v:"doc"},{t:"Ask later",safe:false,why:"Delay safety",mis:"Consult delay",v:"delay"}]},
+// ================= INFECTION / SEPSIS (61–80) =================
+{q:"Fever, HR 120, RR 26. Priority?",tie:"Suspected sepsis",opts:[{t:"Initiate sepsis protocol per policy",safe:true},{t:"Wait for labs",safe:false,why:"Delays treatment",mis:"Confirmation bias",v:"delay"},{t:"Document vitals",safe:false,why:"Paperwork first",mis:"Documentation reflex",v:"doc"},{t:"Reassess later",safe:false,why:"Rapid deterioration",mis:"Delay wording",v:"delay"}]},
+{q:"Red, warm IV site. Action?",tie:"Infection prevention",opts:[{t:"Stop infusion and report",safe:true},{t:"Continue and monitor",safe:false,why:"Spreads infection",mis:"Monitoring trap",v:"abc"},{t:"Document redness",safe:false,why:"No intervention",mis:"Documentation bias",v:"doc"},{t:"Wait for culture",safe:false,why:"Delay",mis:"Confirmation bias",v:"delay"}]},
+{q:"Patient coughing purulent sputum. Priority?",tie:"Infection assessment",opts:[{t:"Assess and report promptly",safe:true},{t:"Reassure patient",safe:false,why:"No assessment",mis:"Reassurance trap",v:"abc"},{t:"Document sputum",safe:false,why:"Delay",mis:"Documentation reflex",v:"doc"},{t:"Wait for X-ray",safe:false,why:"Delay care",mis:"Procedure delay",v:"delay"}]},
+{q:"Post-op fever day 1. Action?",tie:"Early detection",opts:[{t:"Assess and report",safe:true},{t:"Ignore as normal",safe:false,why:"Misses complication",mis:"Normalization bias",v:"abc"},{t:"Document only",safe:false,why:"No follow-up",mis:"Documentation bias",v:"doc"},{t:"Reassess tomorrow",safe:false,why:"Delay",mis:"Delay wording",v:"delay"}]},
+{q:"Soiled dressing with odor. Action?",tie:"Infection control",opts:[{t:"Change dressing per protocol and report",safe:true},{t:"Cover and wait",safe:false,why:"Infection persists",mis:"Delay wording",v:"delay"},{t:"Document odor",safe:false,why:"No intervention",mis:"Documentation bias",v:"doc"},{t:"Ignore",safe:false,why:"Unsafe",mis:"Minimization",v:"abc"}]},
+{q:"Catheter site redness. Priority?",tie:"Prevent infection",opts:[{t:"Assess and report",safe:true},{t:"Monitor only",safe:false,why:"Progression risk",mis:"Monitoring trap",v:"abc"},{t:"Document finding",safe:false,why:"No action",mis:"Documentation reflex",v:"doc"},{t:"Wait for labs",safe:false,why:"Delay",mis:"Confirmation bias",v:"delay"}]},
+{q:"Chills with fever. Priority?",tie:"Sepsis screening",opts:[{t:"Assess vitals and report",safe:true},{t:"Provide blanket",safe:false,why:"Masks symptom",mis:"Comfort bias",v:"abc"},{t:"Document chills",safe:false,why:"No action",mis:"Documentation bias",v:"doc"},{t:"Wait and reassess",safe:false,why:"Delay",mis:"Delay wording",v:"delay"}]},
+{q:"Wound drainage increased. Action?",tie:"Infection risk",opts:[{t:"Assess and report change",safe:true},{t:"Cover and monitor",safe:false,why:"No assessment",mis:"Monitoring trap",v:"abc"},{t:"Document amount",safe:false,why:"Delay",mis:"Documentation reflex",v:"doc"},{t:"Wait for rounds",safe:false,why:"Delay",mis:"Authority bias",v:"delay"}]},
+{q:"Patient with diarrhea on antibiotics. Priority?",tie:"C. diff risk",opts:[{t:"Implement precautions and report",safe:true},{t:"Reassure patient",safe:false,why:"Misses infection",mis:"Reassurance trap",v:"abc"},{t:"Document stools",safe:false,why:"Delay",mis:"Documentation bias",v:"doc"},{t:"Wait for test",safe:false,why:"Delay precautions",mis:"Confirmation bias",v:"delay"}]},
+{q:"Sudden fever spike. Action?",tie:"Early intervention",opts:[{t:"Assess and notify promptly",safe:true},{t:"Give fluids only",safe:false,why:"Incomplete response",mis:"Partial action",v:"abc"},{t:"Document temperature",safe:false,why:"No follow-up",mis:"Documentation reflex",v:"doc"},{t:"Reassess later",safe:false,why:"Delay",mis:"Delay wording",v:"delay"}]},
+// ================= SCOPE / EMERGENCY (81–100) =================
+{q:"Patient collapses unresponsive. Action?",tie:"Immediate BLS",opts:[{t:"Start BLS and call for help",safe:true},{t:"Intubate patient",safe:false,why:"Beyond scope",mis:"Hero action",v:"scope"},{t:"Wait for physician",safe:false,why:"Delays resuscitation",mis:"Authority bias",v:"delay"},{t:"Document incident",safe:false,why:"Paperwork during arrest",mis:"Documentation reflex",v:"doc"}]},
+{q:"Active seizure. Priority?",tie:"Safety",opts:[{t:"Protect patient from injury",safe:true},{t:"Restrain patient",safe:false,why:"Causes harm",mis:"Control bias",v:"scope"},{t:"Document seizure",safe:false,why:"No protection",mis:"Documentation bias",v:"doc"},{t:"Leave to get orders",safe:false,why:"Unsafe delay",mis:"Authority bias",v:"delay"}]},
+{q:"Hypoglycemia suspected. Action?",tie:"Immediate correction",opts:[{t:"Check glucose and give fast sugar per policy",safe:true},{t:"Wait for labs",safe:false,why:"Delay treatment",mis:"Confirmation bias",v:"delay"},{t:"Document symptoms",safe:false,why:"No action",mis:"Documentation reflex",v:"doc"},{t:"Call physician first",safe:false,why:"Immediate action allowed",mis:"Authority bias",v:"delay"}]},
+{q:"Oxygen tank empty alarm. Action?",tie:"Maintain oxygenation",opts:[{t:"Replace tank immediately",safe:true},{t:"Document alarm",safe:false,why:"Hypoxia risk",mis:"Documentation bias",v:"abc"},{t:"Wait for maintenance",safe:false,why:"Delay",mis:"Consult delay",v:"delay"},{t:"Silence alarm",safe:false,why:"Ignores cause",mis:"Alarm fatigue",v:"abc"}]},
+{q:"Patient pulling IV lines. Priority?",tie:"Prevent harm",opts:[{t:"Ensure safety and redirect",safe:true},{t:"Restrain immediately",safe:false,why:"Scope/policy violation",mis:"Control bias",v:"scope"},{t:"Document behavior",safe:false,why:"No protection",mis:"Documentation reflex",v:"doc"},{t:"Leave to call provider",safe:false,why:"Delay",mis:"Authority bias",v:"delay"}]},
+{q:"Fire alarm sounding. Priority?",tie:"RACE",opts:[{t:"Remove patients from danger",safe:true},{t:"Document event",safe:false,why:"Safety delayed",mis:"Documentation bias",v:"abc"},{t:"Wait for instructions",safe:false,why:"Immediate action needed",mis:"Authority bias",v:"delay"},{t:"Finish task",safe:false,why:"Unsafe",mis:"Task fixation",v:"abc"}]},
+{q:"Aggressive patient threatening others. Action?",tie:"Safety first",opts:[{t:"Ensure safety and call for help",safe:true},{t:"Argue with patient",safe:false,why:"Escalates risk",mis:"Ego trap",v:"abc"},{t:"Document behavior",safe:false,why:"No protection",mis:"Documentation bias",v:"doc"},{t:"Leave area",safe:false,why:"Abandons others",mis:"Avoidance",v:"delay"}]},
+{q:"Electrical shock victim. Priority?",tie:"Scene safety",opts:[{t:"Ensure power off and assess",safe:true},{t:"Touch patient immediately",safe:false,why:"Rescuer danger",mis:"Impulse action",v:"abc"},{t:"Document incident",safe:false,why:"Safety delayed",mis:"Documentation reflex",v:"doc"},{t:"Wait for EMS",safe:false,why:"Assessment delayed",mis:"Authority bias",v:"delay"}]},
+{q:"Patient fall witnessed. Priority?",tie:"Assess injury",opts:[{t:"Assess patient and ensure safety",safe:true},{t:"Help patient stand",safe:false,why:"Hidden injury risk",mis:"Normalcy bias",v:"abc"},{t:"Document fall",safe:false,why:"Assessment delayed",mis:"Documentation reflex",v:"doc"},{t:"Call family",safe:false,why:"Wrong priority",mis:"Distraction",v:"delay"}]},
+{q:"Sudden chest pain collapse. Action?",tie:"Immediate response",opts:[{t:"Assess responsiveness and call for help",safe:true},{t:"Wait for ECG",safe:false,why:"Delays care",mis:"Procedure delay",v:"delay"},{t:"Document pain",safe:false,why:"No action",mis:"Documentation bias",v:"doc"},{t:"Call physician only",safe:false,why:"BLS delayed",mis:"Authority bias",v:"delay"}]}
+];
+
+function startExam(){name=document.getElementById('name').value||'Unnamed';start.classList.add('hidden');exam.classList.remove('hidden');load();}
+function load(){if(i>=Q.length||fail){end();return;}let q=Q[i];qNo.innerText=`Q${i+1} of ${Q.length}`;qText.innerText=q.q;opts.innerHTML='';q.opts.forEach(o=>{let b=document.createElement('button');b.innerText=o.t;b.onclick=()=>choose(o,q);opts.appendChild(b);});}
+function choose(o,q){if(!o.safe){fail=true;count[o.v]++;fails.push({q:q.q,chosen:o.t,why:o.why,mis:o.mis,tie:q.tie});}i++;load();}
+function end(){exam.classList.add('hidden');result.classList.remove('hidden');resText.innerHTML=fail?'<span class="fail">FAIL</span>':'<span class="pass">PASS</span>';cand.innerText='Candidate: '+name;}
+function showDash(){dash.classList.remove('hidden');patterns.innerHTML=`<span class='badge'>Delay ${count.delay}</span><span class='badge'>Doc ${count.doc}</span><span class='badge'>Scope ${count.scope}</span><span class='badge'>ABC ${count.abc}</span>`;analysis.innerHTML='';fails.forEach((f,n)=>{analysis.innerHTML+=`<hr><b>Failure ${n+1}</b><p><b>Question:</b> ${f.q}</p><p><b>Chosen:</b> ❌ ${f.chosen}</p><p><b>Why unsafe:</b> ${f.why}</p><p><b>Misleading wording:</b> ${f.mis}</p><p><b>Tie‑breaker violated:</b> ${f.tie}</p>`;});if(!fails.length)analysis.innerHTML='<p>No unsafe decisions.</p>';}
+</script>
+</body>
+</html>
